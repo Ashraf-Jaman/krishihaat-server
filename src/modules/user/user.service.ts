@@ -63,3 +63,35 @@ export async function setOperatorVerification(
   await user.save();
   return user;
 }
+
+const USER_ROLES = ["user", "operator", "admin"] as const;
+
+export type UserRoleUpdateResult =
+  | { status: "ok"; user: IUser }
+  | { status: "invalid_role" }
+  | { status: "not_found" }
+  | { status: "self_change" };
+
+export async function setUserRole(
+  userId: string,
+  role: string,
+  actingUserId?: string
+): Promise<UserRoleUpdateResult> {
+  if (!USER_ROLES.includes(role as (typeof USER_ROLES)[number])) {
+    return { status: "invalid_role" };
+  }
+
+  const user = await User.findById(userId);
+  if (!user) return { status: "not_found" };
+
+  if (actingUserId && String(user._id) === actingUserId) {
+    return { status: "self_change" };
+  }
+
+  user.role = role as IUser["role"];
+  if (user.role !== "operator") {
+    user.isVerified = false;
+  }
+  await user.save();
+  return { status: "ok", user };
+}

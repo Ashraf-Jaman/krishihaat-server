@@ -4,6 +4,7 @@ import {
   getUserByEmail,
   listUsers,
   setOperatorVerification,
+  setUserRole,
   updateUserProfile,
 } from "./user.service.js";
 
@@ -80,5 +81,47 @@ export async function adminVerifyOperatorController(
       ? "Operator verified successfully."
       : "Operator unverified.",
     user: updated,
+  });
+}
+
+export async function adminUpdateUserRoleController(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> {
+  const id = String(req.params.id || "");
+  const role =
+    typeof req.body?.role === "string"
+      ? req.body.role.trim().toLowerCase()
+      : "";
+
+  const result = await setUserRole(
+    id,
+    role,
+    req.dbUser ? String(req.dbUser._id) : undefined
+  );
+
+  if (result.status === "invalid_role") {
+    res.status(400).json({
+      success: false,
+      message: "Invalid role. Use user, operator or admin.",
+    });
+    return;
+  }
+  if (result.status === "not_found") {
+    res.status(404).json({ success: false, message: "User not found." });
+    return;
+  }
+  if (result.status === "self_change") {
+    res.status(400).json({
+      success: false,
+      message: "You cannot change your own admin role.",
+    });
+    return;
+  }
+
+  res.status(200).json({
+    success: true,
+    message: `User role updated to ${result.user.role}.`,
+    user: result.user,
   });
 }
